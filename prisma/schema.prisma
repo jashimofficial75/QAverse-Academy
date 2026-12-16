@@ -1,0 +1,123 @@
+// QAverse Academy database schema.
+// Phase A: core learning models + bilingual lesson content + glossary.
+// Later phases add models from docs/schema-extension.prisma.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum LanguageCode {
+  BN
+  EN
+  BN_EN
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+// ───────────── Core ─────────────
+
+model User {
+  id                String       @id @default(cuid())
+  email             String       @unique
+  name              String?
+  preferredLanguage LanguageCode @default(BN)
+  createdAt         DateTime     @default(now())
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  titleEn     String
+  titleBn     String
+  summaryEn   String
+  summaryBn   String
+  sortOrder   Int      @default(0)
+  lessons     Lesson[]
+}
+
+model Lesson {
+  id         String     @id @default(cuid())
+  slug       String     @unique
+  moduleId   String
+  module     Module     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  titleEn    String
+  titleBn    String
+  difficulty Difficulty @default(BEGINNER)
+  minutes    Int        @default(15)
+  sortOrder  Int        @default(0)
+  published  Boolean    @default(true)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  content       LessonContent?
+  glossaryTerms LessonGlossaryTerm[]
+
+  @@index([moduleId, sortOrder])
+}
+
+// ───────────── Phase A: language ─────────────
+
+model LearningLanguage {
+  code        LanguageCode @id
+  nativeName  String
+  englishName String
+  isDefault   Boolean      @default(false)
+  isActive    Boolean      @default(true)
+}
+
+// The fixed 10-part bilingual lesson structure.
+// Json fields hold { en, bn } or arrays of those.
+model LessonContent {
+  id                  String   @id @default(cuid())
+  lessonId            String   @unique
+  lesson              Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  definitionEn        String   @db.Text // 1. English Technical Definition
+  explanationBn       String   @db.Text // 2. বাংলা সহজ ব্যাখ্যা
+  explanationEn       String   @db.Text // 3. English Explanation
+  practicalExampleBn  String   @db.Text // 4. Bangla Practical Example
+  industryUseCase     Json              // 5. { en, bn }
+  commonMistakes      Json              // 7. [{ en, bn }]
+  interviewQuestions  Json              // 8. [{ qEn, qBn, aEn, aBn }]
+  practicalAssignment Json              // 9. { en, bn, steps: [{ en, bn }] }
+  summary             Json              // 10. { en, bn }
+  seoDescription      Json?             // { en, bn }
+  updatedAt           DateTime @updatedAt
+}
+
+model GlossaryTerm {
+  id           String   @id @default(cuid())
+  term         String   @unique // always English
+  slug         String   @unique
+  definitionEn String   @db.Text
+  definitionBn String   @db.Text
+  exampleEn    String?  @db.Text
+  exampleBn    String?  @db.Text
+  category     String
+  aliases      String[]
+  lessons      LessonGlossaryTerm[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([category])
+}
+
+// 6. Technical Terminology: lesson <-> glossary
+model LessonGlossaryTerm {
+  lessonId  String
+  termId    String
+  sortOrder Int          @default(0)
+  lesson    Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  term      GlossaryTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, termId])
+  @@index([termId])
+}

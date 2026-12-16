@@ -1,0 +1,486 @@
+// QAverse Academy: bilingual multimedia schema extension (DRAFT)
+// Written in Prisma syntax because it reads clearly; map 1:1 to the ORM the app already uses.
+//
+// ASSUMPTIONS (verify against the existing schema before migrating):
+//   - Existing models `User`, `Module`, `Lesson` exist with String (cuid) ids.
+//     Only back-relation fields are added to them (see bottom). No existing column is changed or removed.
+//   - Database is PostgreSQL. For MySQL, drop `@db.Text` and use LongText where needed.
+//   - All migrations are additive, so existing features keep working.
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum LanguageCode {
+  BN      // বাংলা
+  EN      // English
+  BN_EN   // mixed Bangla + English (videos, narration)
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ResourceType {
+  OFFICIAL_DOCS
+  YOUTUBE_VIDEO
+  VIDEO_COURSE
+  ARTICLE
+  PDF
+  INTERACTIVE_TUTORIAL
+  PRACTICE_SITE
+  GITHUB_REPO
+  SAMPLE_PROJECT
+  INFOGRAPHIC
+  DIAGRAM
+  CHECKLIST
+}
+
+enum PricingStatus {
+  UNKNOWN   // default: never claim free/paid without verification
+  FREE
+  FREEMIUM
+  PAID
+}
+
+enum VerificationStatus {
+  VERIFIED
+  NEEDS_REVIEW
+  BROKEN_LINK
+  ARCHIVED
+}
+
+// Placement of a resource inside a lesson's 10 automatic sections
+enum LessonSection {
+  LEARN_BANGLA
+  LEARN_ENGLISH
+  VISUAL_EXPLANATION
+  WATCH_VIDEO
+  OFFICIAL_DOCS
+  READ_MORE
+  PRACTICE_SITE
+  HANDS_ON
+  ASSESSMENT
+  RELATED_TOPICS
+}
+
+enum VideoSource {
+  YOUTUBE
+  UPLOAD        // authorized upload only
+  EXTERNAL_URL  // authorized external host
+}
+
+enum VisualFormat {
+  MERMAID
+  SVG
+  HTML_CSS
+  CHART
+  RASTER_IMAGE
+}
+
+enum AssetOrigin {
+  ORIGINAL        // made by QAverse
+  LICENSED        // third-party with a recorded license
+  AI_GENERATED    // generated through an authorized provider
+}
+
+enum AIProjectKind {
+  VIDEO
+  IMAGE
+  INFOGRAPHIC
+}
+
+// Honest lifecycle: a project is never "VIDEO_READY" unless a real video is attached
+enum AIProjectStatus {
+  DRAFT
+  SCRIPT_READY
+  STORYBOARD_READY
+  PACKAGE_READY        // full production package, no video yet
+  GENERATING           // only when a configured provider accepted a job
+  VIDEO_ATTACHED       // a real uploaded/authorized video exists
+  FAILED
+}
+
+enum VideoLessonType {
+  CONCEPT_EXPLAINER
+  ANIMATED_INFOGRAPHIC
+  STEP_BY_STEP_TUTORIAL
+  REAL_WORLD_SCENARIO
+  INTERVIEW_PREP
+  PRACTICAL_LAB
+  FINTECH_SCENARIO
+  EDTECH_SCENARIO
+}
+
+enum BookmarkTarget {
+  LESSON
+  RESOURCE
+  VIDEO
+  INFOGRAPHIC
+  GLOSSARY_TERM
+}
+
+enum ProgressState {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+// ───────────────────────────── Language ─────────────────────────────
+
+model LearningLanguage {
+  code        LanguageCode @id
+  nativeName  String       // "বাংলা", "English"
+  englishName String
+  isDefault   Boolean      @default(false)
+  isActive    Boolean      @default(true)
+}
+
+// Bilingual lesson content: one row per lesson. Kept in a side table so the
+// existing Lesson model is not altered. Field order matches the required
+// 10-part lesson structure.
+model LessonContent {
+  id                    String   @id @default(cuid())
+  lessonId              String   @unique
+  lesson                Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  definitionEn          String   @db.Text  // 1. English Technical Definition
+  explanationBn         String   @db.Text  // 2. বাংলা সহজ ব্যাখ্যা
+  explanationEn         String   @db.Text  // 3. English Explanation
+  practicalExampleBn    String   @db.Text  // 4. Bangla Practical Example
+  industryUseCase       Json               // 5. { en, bn }
+  // 6. Technical Terminology -> GlossaryTerm via LessonGlossaryTerm
+  commonMistakes        Json               // 7. [{ en, bn }]
+  interviewQuestions    Json               // 8. [{ q_en, q_bn, answer_en, answer_bn }]
+  practicalAssignment   Json               // 9. { en, bn, steps[] }
+  summary               Json               // 10. { en, bn }
+  seoTitle              Json?              // { en, bn }
+  seoDescription        Json?              // { en, bn }
+  updatedAt             DateTime @updatedAt
+}
+
+model GlossaryTerm {
+  id            String   @id @default(cuid())
+  term          String   @unique          // always English: "Regression Testing"
+  slug          String   @unique
+  definitionEn  String   @db.Text
+  definitionBn  String   @db.Text         // natural Bangla, technical words kept in English
+  exampleEn     String?  @db.Text
+  exampleBn     String?  @db.Text
+  category      String?                   // e.g. "Manual Testing"
+  aliases       String[]                  // "Regression Test", "Regression"
+  relatedTerms  GlossaryTerm[] @relation("RelatedTerms")
+  relatedOf     GlossaryTerm[] @relation("RelatedTerms")
+  lessons       LessonGlossaryTerm[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([category])
+}
+
+model LessonGlossaryTerm {
+  lessonId String
+  termId   String
+  lesson   Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  term     GlossaryTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, termId])
+  @@index([termId])
+}
+
+// ───────────────────────────── Resource Library ─────────────────────────────
+
+model ResourceCategory {
+  id        String     @id @default(cuid())
+  slug      String     @unique           // "api-testing"
+  nameEn    String
+  nameBn    String
+  sortOrder Int        @default(0)
+  parentId  String?
+  parent    ResourceCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children  ResourceCategory[] @relation("CategoryTree")
+  resources Resource[]
+}
+
+model Resource {
+  id                String             @id @default(cuid())   // Resource ID
+  title             String
+  description       String             @db.Text
+  categoryId        String
+  category          ResourceCategory   @relation(fields: [categoryId], references: [id])
+  topic             String
+  type              ResourceType
+  language          LanguageCode
+  difficulty        Difficulty
+  provider          String             // "MDN", "Playwright", "SQLBolt"
+  isThirdParty      Boolean            @default(true)
+  isOfficial        Boolean            @default(false)  // ranked first
+  originalUrl       String             @unique
+  thumbnailUrl      String?            // fallback thumbnail used when null
+  estimatedMinutes  Int?
+  pricing           PricingStatus      @default(UNKNOWN)
+  pricingVerifiedAt DateTime?          // required when pricing != UNKNOWN (app-level check)
+  status            VerificationStatus @default(NEEDS_REVIEW)
+  lastVerifiedAt    DateTime?
+  attribution       String?            // source credit line shown in UI
+  createdById       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  lessons       LessonResource[]
+  verifications ResourceVerification[]
+  progress      UserResourceProgress[]
+  videoLesson   VideoLesson?
+
+  @@index([categoryId, status])
+  @@index([type, language, difficulty])
+  @@index([topic])
+  @@index([status, lastVerifiedAt])
+}
+
+model LessonResource {
+  lessonId   String
+  resourceId String
+  section    LessonSection
+  sortOrder  Int      @default(0)
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, resourceId, section])
+  @@index([resourceId])
+  @@index([lessonId, section, sortOrder])
+}
+
+model ResourceVerification {
+  id          String             @id @default(cuid())
+  resourceId  String
+  resource    Resource           @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  status      VerificationStatus
+  httpStatus  Int?
+  finalUrl    String?            // after redirects
+  embeddable  Boolean?           // YouTube oEmbed / X-Frame-Options result
+  note        String?
+  checkedById String?            // null = automated job
+  checkedAt   DateTime           @default(now())
+
+  @@index([resourceId, checkedAt])
+}
+
+// ───────────────────────────── Video ─────────────────────────────
+
+model VideoLesson {
+  id              String          @id @default(cuid())
+  lessonId        String?
+  lesson          Lesson?         @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  resourceId      String?         @unique     // when the video is a library resource
+  resource        Resource?       @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  title           String
+  descriptionEn   String?         @db.Text
+  descriptionBn   String?         @db.Text
+  source          VideoSource
+  youtubeId       String?         // 11-char id, validated; never invented
+  storageKey      String?         // private bucket key for authorized uploads
+  externalUrl     String?
+  durationSec     Int?
+  language        LanguageCode
+  type            VideoLessonType?
+  thumbnailUrl    String?
+  embedAllowed    Boolean         @default(true)   // false -> show "Open on YouTube" button
+  licenseNote     String?         // permission / license for uploads
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  subtitles  Subtitle[]
+  progress   VideoProgress[]
+  aiProject  AIContentProject?
+
+  @@index([lessonId])
+  @@index([youtubeId])
+}
+
+model Subtitle {
+  id         String       @id @default(cuid())
+  videoId    String
+  video      VideoLesson  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  language   LanguageCode
+  format     String       @default("vtt")
+  content    String?      @db.Text     // inline WebVTT, or
+  storageKey String?                   // file in storage
+  isAuto     Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+
+  @@unique([videoId, language])
+}
+
+model VideoProgress {
+  userId          String
+  videoId         String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video           VideoLesson @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  positionSec     Int         @default(0)   // resume point
+  watchedSec      Int         @default(0)
+  playbackRate    Float       @default(1)
+  captionLanguage LanguageCode?
+  notes           String?     @db.Text
+  completed       Boolean     @default(false)
+  completedAt     DateTime?
+  updatedAt       DateTime    @updatedAt
+
+  @@id([userId, videoId])
+  @@index([userId, updatedAt])
+}
+
+// ───────────────────────────── Visuals ─────────────────────────────
+
+model Infographic {
+  id            String       @id @default(cuid())
+  slug          String       @unique        // "bug-life-cycle"
+  title         Json         // { en, bn }
+  summaryEn     String       @db.Text       // short explanation
+  descriptionBn String       @db.Text       // Bangla description
+  terminology   String[]     // English terms shown on the visual
+  altText       Json         // { en, bn } accessible alternative text
+  format        VisualFormat
+  source        String       @db.Text       // Mermaid code / SVG markup / component key
+  validatedAt   DateTime?    // set only after the diagram renders and is reviewed
+  lessonId      String?
+  lesson        Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  assets        VisualAsset[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([lessonId])
+}
+
+model VisualAsset {
+  id             String       @id @default(cuid())
+  title          String                       // Image title
+  description    String?      @db.Text
+  language       LanguageCode
+  lessonId       String?                      // Related lesson
+  lesson         Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  infographicId  String?
+  infographic    Infographic? @relation(fields: [infographicId], references: [id], onDelete: SetNull)
+  origin         AssetOrigin                  // Source
+  sourceDetail   String?                      // provider name / artist / URL
+  license        String                       // License or usage permission (required)
+  storageKey     String?
+  mimeType       String?                      // prefer image/webp, image/avif, image/svg+xml
+  width          Int?
+  height         Int?
+  aiProjectId    String?
+  aiProject      AIContentProject? @relation(fields: [aiProjectId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())  // Created date
+
+  @@index([lessonId])
+  @@index([origin])
+}
+
+// ───────────────────────────── AI Studio ─────────────────────────────
+
+model AIContentProject {
+  id               String          @id @default(cuid())
+  ownerId          String
+  owner            User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind             AIProjectKind
+  topic            String
+  audience         String
+  language         LanguageCode
+  videoType        VideoLessonType?
+  durationSec      Int?
+  objective        String          @db.Text
+  script           String?         @db.Text
+  thumbnailPrompts Json?           // string[]
+  checklist        Json?           // [{ item, done }]
+  status           AIProjectStatus @default(DRAFT)
+  provider         String?         // e.g. "none", "runway"; resolved server-side only
+  providerJobId    String?
+  videoId          String?         @unique   // set only when a real video is attached
+  video            VideoLesson?    @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  storyboard       VideoStoryboard?
+  assets           VisualAsset[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([ownerId, updatedAt])
+  @@index([status])
+}
+
+model VideoStoryboard {
+  id        String           @id @default(cuid())
+  projectId String           @unique
+  project   AIContentProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version   Int              @default(1)
+  scenes    VideoScene[]
+  updatedAt DateTime         @updatedAt
+}
+
+model VideoScene {
+  id              String          @id @default(cuid())
+  storyboardId    String
+  storyboard      VideoStoryboard @relation(fields: [storyboardId], references: [id], onDelete: Cascade)
+  order           Int
+  durationSec     Int
+  visualDesc      String          @db.Text   // what is on screen
+  videoPrompt     String          @db.Text   // prompt for an AI video tool
+  narrationBn     String?         @db.Text
+  narrationEn     String?         @db.Text
+  subtitleBn      String?         @db.Text
+  subtitleEn      String?         @db.Text
+  onScreenText    String?
+
+  @@unique([storyboardId, order])
+}
+
+// ───────────────────────────── Learner tracking ─────────────────────────────
+
+model Bookmark {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetType BookmarkTarget
+  targetId   String
+  isFavorite Boolean        @default(false)
+  positionSec Int?          // for video bookmarks at a timestamp
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  @@unique([userId, targetType, targetId, positionSec])
+  @@index([userId, targetType, createdAt])
+}
+
+model UserResourceProgress {
+  userId       String
+  resourceId   String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource     Resource      @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  state        ProgressState @default(NOT_STARTED)
+  viewCount    Int           @default(0)
+  lastViewedAt DateTime?     // powers "Recently viewed" and history
+  completedAt  DateTime?     // recommender excludes completed items
+
+  @@id([userId, resourceId])
+  @@index([userId, lastViewedAt])
+  @@index([resourceId, state])
+}
+
+// ───────────────────────────── Back-relations on EXISTING models ─────────────────────────────
+// Add these fields only; do not change existing columns.
+//
+// model User {
+//   ...existing fields...
+//   preferredLanguage LanguageCode @default(BN)      // new column, has default -> safe
+//   videoProgress     VideoProgress[]
+//   bookmarks         Bookmark[]
+//   resourceProgress  UserResourceProgress[]
+//   aiProjects        AIContentProject[]
+// }
+//
+// model Lesson {
+//   ...existing fields...
+//   content       LessonContent?
+//   glossaryTerms LessonGlossaryTerm[]
+//   resources     LessonResource[]
+//   videos        VideoLesson[]
+//   infographics  Infographic[]
+//   visualAssets  VisualAsset[]
+// }

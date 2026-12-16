@@ -1,0 +1,163 @@
+import type { Locale } from "./locale";
+
+const en = {
+  brand: "QAverse Academy",
+  tagline: "Learn Software Quality Assurance in Bangla and English",
+  nav: { home: "Home", lessons: "Multimedia Lessons", glossary: "Technical Glossary", menu: "Menu" },
+  language: { label: "Language", bn: "বাংলা", en: "English", switchTo: "Switch language to" },
+  home: {
+    heroTitle: "Become an industry-ready SQA engineer",
+    heroBody:
+      "Every lesson pairs a precise English definition with a clear Bangla explanation, real industry examples, interview questions and a hands-on assignment. Technical terms stay in English, the way you will use them at work.",
+    startLearning: "Start learning",
+    browseGlossary: "Browse the glossary",
+    statLessons: "lessons",
+    statTerms: "glossary terms",
+    statModules: "modules",
+    howTitle: "How every lesson is structured",
+    upcomingTitle: "Coming next",
+    upcomingBody: "These parts of the academy are planned and will be added phase by phase.",
+  },
+  lessons: {
+    title: "Multimedia Lessons",
+    intro: "Bilingual lessons organised by module. Each one follows the same 10-part structure.",
+    minutes: "min",
+    empty: "No lessons have been published yet.",
+    open: "Open lesson",
+  },
+  lesson: {
+    backToLessons: "All lessons",
+    module: "Module",
+    contentMissing:
+      "The bilingual content for this lesson is still being written. Please check back soon.",
+    showOther: "Show in Bangla",
+    onThisPage: "On this page",
+    answer: "Model answer",
+    steps: "Steps",
+    viewTerm: "View in glossary",
+    noTerms: "No glossary terms are linked to this lesson yet.",
+  },
+  glossary: {
+    title: "Technical Glossary",
+    intro:
+      "Every term is kept in English, with a precise English definition and a natural Bangla explanation.",
+    searchLabel: "Search terms",
+    searchPlaceholder: "e.g. regression, API, বাগ",
+    category: "Category",
+    allCategories: "All categories",
+    search: "Search",
+    clear: "Clear",
+    results: (n: number) => `${n} term${n === 1 ? "" : "s"}`,
+    none: "No terms match your search. Try a shorter word or clear the filter.",
+    example: "Example",
+    aliases: "Also called",
+    usedIn: "Used in lessons",
+    back: "Back to glossary",
+  },
+  difficulty: { BEGINNER: "Beginner", INTERMEDIATE: "Intermediate", ADVANCED: "Advanced" },
+  sections: {
+    definitionEn: "English Technical Definition",
+    explanationBn: "বাংলা সহজ ব্যাখ্যা",
+    explanationEn: "English Explanation",
+    practicalExampleBn: "Bangla Practical Example",
+    industryUseCase: "Industry Use Case",
+    terminology: "Technical Terminology",
+    commonMistakes: "Common Mistakes",
+    interviewQuestions: "Interview Questions",
+    practicalAssignment: "Practical Assignment",
+    summary: "Summary",
+  },
+  upcoming: [
+    "Resource Library",
+    "Video Learning",
+    "Visual Learning & Infographic Library",
+    "AI Video Lesson Studio",
+    "Saved Resources & progress tracking",
+  ],
+  footer: "Third-party content, when added, is always labelled with its source and original link.",
+  notFound: "Page not found",
+};
+
+export type Dictionary = typeof en;
+
+const bn: Dictionary = {
+  brand: "QAverse Academy",
+  tagline: "বাংলা ও English-এ Software Quality Assurance শিখুন",
+  nav: { home: "হোম", lessons: "মাল্টিমিডিয়া লেসন", glossary: "টেকনিক্যাল গ্লসারি", menu: "মেনু" },
+  language: { label: "ভাষা", bn: "বাংলা", en: "English", switchTo: "ভাষা পরিবর্তন করুন:" },
+  home: {
+    heroTitle: "Industry-ready SQA Engineer হয়ে উঠুন",
+    heroBody:
+      "প্রতিটি লেসনে আছে নির্ভুল English Definition, সহজ বাংলা ব্যাখ্যা, বাস্তব Industry উদাহরণ, Interview Question আর হাতে-কলমে Assignment। Technical Term-গুলো English-এই রাখা হয়েছে, ঠিক যেভাবে অফিসে ব্যবহার করবেন।",
+    startLearning: "শেখা শুরু করুন",
+    browseGlossary: "গ্লসারি দেখুন",
+    statLessons: "টি লেসন",
+    statTerms: "টি গ্লসারি Term",
+    statModules: "টি মডিউল",
+    howTitle: "প্রতিটি লেসন যেভাবে সাজানো",
+    upcomingTitle: "শীঘ্রই আসছে",
+    upcomingBody: "এই অংশগুলো পরিকল্পনায় আছে এবং ধাপে ধাপে যোগ করা হবে।",
+  },
+  lessons: {
+    title: "মাল্টিমিডিয়া লেসন",
+    intro: "মডিউল অনুযায়ী সাজানো দ্বিভাষিক লেসন। প্রতিটি লেসন একই ১০-ধাপের কাঠামো অনুসরণ করে।",
+    minutes: "মিনিট",
+    empty: "এখনো কোনো লেসন প্রকাশ করা হয়নি।",
+    open: "লেসন খুলুন",
+  },
+  lesson: {
+    backToLessons: "সব লেসন",
+    module: "মডিউল",
+    contentMissing: "এই লেসনের দ্বিভাষিক কনটেন্ট এখনো লেখা হচ্ছে। কিছুদিন পর আবার দেখুন।",
+    showOther: "English-এ দেখুন",
+    onThisPage: "এই পেজে যা আছে",
+    answer: "নমুনা উত্তর",
+    steps: "ধাপসমূহ",
+    viewTerm: "গ্লসারিতে দেখুন",
+    noTerms: "এই লেসনের সাথে এখনো কোনো গ্লসারি Term যুক্ত করা হয়নি।",
+  },
+  glossary: {
+    title: "টেকনিক্যাল গ্লসারি",
+    intro: "প্রতিটি Term English-এ রাখা হয়েছে, সাথে আছে নির্ভুল English Definition ও সহজ বাংলা ব্যাখ্যা।",
+    searchLabel: "Term খুঁজুন",
+    searchPlaceholder: "যেমন: regression, API, বাগ",
+    category: "ক্যাটাগরি",
+    allCategories: "সব ক্যাটাগরি",
+    search: "খুঁজুন",
+    clear: "মুছুন",
+    results: (n: number) => `${n.toLocaleString("bn-BD")}টি Term`,
+    none: "আপনার খোঁজার সাথে কোনো Term মেলেনি। ছোট শব্দ দিয়ে চেষ্টা করুন অথবা ফিল্টার মুছে দিন।",
+    example: "উদাহরণ",
+    aliases: "অন্য নাম",
+    usedIn: "যেসব লেসনে আছে",
+    back: "গ্লসারিতে ফিরে যান",
+  },
+  difficulty: { BEGINNER: "Beginner", INTERMEDIATE: "Intermediate", ADVANCED: "Advanced" },
+  sections: {
+    definitionEn: "English Technical Definition",
+    explanationBn: "বাংলা সহজ ব্যাখ্যা",
+    explanationEn: "English Explanation",
+    practicalExampleBn: "বাংলায় বাস্তব উদাহরণ",
+    industryUseCase: "Industry Use Case",
+    terminology: "Technical Terminology",
+    commonMistakes: "সাধারণ ভুল (Common Mistakes)",
+    interviewQuestions: "Interview Questions",
+    practicalAssignment: "Practical Assignment",
+    summary: "সারসংক্ষেপ (Summary)",
+  },
+  upcoming: [
+    "Resource Library",
+    "Video Learning",
+    "Visual Learning ও Infographic Library",
+    "AI Video Lesson Studio",
+    "Saved Resources ও Progress Tracking",
+  ],
+  footer: "তৃতীয় পক্ষের কনটেন্ট যোগ করা হলে সবসময় তার উৎস ও মূল লিংকসহ চিহ্নিত থাকবে।",
+  notFound: "পেজটি পাওয়া যায়নি",
+};
+
+const dictionaries: Record<Locale, Dictionary> = { en, bn };
+export const getDictionary = (locale: Locale) => dictionaries[locale];
+
+export const formatNumber = (n: number, locale: Locale) =>
+  n.toLocaleString(locale === "bn" ? "bn-BD" : "en-US");
