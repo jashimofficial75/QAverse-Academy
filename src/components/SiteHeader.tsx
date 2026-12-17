@@ -10,6 +10,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
   const links = [
     { href: `/${locale}/lessons`, label: t.nav.lessons },
     { href: `/${locale}/glossary`, label: t.nav.glossary },
+    { href: `/${locale}/resources`, label: t.nav.resources },
   ];
   const switcher = { locale, label: t.language.label, names: { bn: t.language.bn, en: t.language.en } };
   return (

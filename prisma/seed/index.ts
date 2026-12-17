@@ -3,6 +3,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { glossary } from "./glossary";
 import { lessons, moduleSeed } from "./lessons";
+import { categories, resources } from "./resources";
+import { validateExternalUrl } from "../../src/lib/url-safety";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
@@ -67,7 +69,57 @@ async function main() {
     }
   }
 
-  console.log(`Seeded ${glossary.length} glossary terms and ${lessons.length} lessons.`);
+  // Resource library
+  const categoryIds = new Map<string, string>();
+  for (const [i, c] of categories.entries()) {
+    const row = await db.resourceCategory.upsert({ where: { slug: c.slug }, update: { ...c, sortOrder: i }, create: { ...c, sortOrder: i } });
+    categoryIds.set(c.slug, row.id);
+  }
+  const lessonIds = new Map((await db.lesson.findMany({ select: { id: true, slug: true } })).map((l) => [l.slug, l.id]));
+
+  for (const r of resources) {
+    const check = validateExternalUrl(r.url);
+    if (!check.ok) throw new Error(`Resource "${r.slug}" has an invalid URL: ${check.reason}`);
+    const categoryId = categoryIds.get(r.category);
+    if (!categoryId) throw new Error(`Resource "${r.slug}" has unknown category "${r.category}"`);
+    const verifiedAt = new Date(r.verifiedAt);
+    const data = {
+      title: r.title,
+      descriptionEn: r.description.en,
+      descriptionBn: r.description.bn,
+      categoryId,
+      topic: r.topic,
+      type: r.type,
+      language: r.language,
+      difficulty: r.difficulty,
+      provider: r.provider,
+      isThirdParty: true,
+      isOfficial: r.isOfficial,
+      originalUrl: check.url.toString(),
+      estimatedMinutes: r.minutes ?? null,
+      pricing: (r.pricing?.status ?? "UNKNOWN") as "UNKNOWN" | "FREE" | "FREEMIUM" | "PAID",
+      pricingVerifiedAt: r.pricing ? verifiedAt : null,
+      pricingEvidence: r.pricing?.evidence ?? null,
+      status: "VERIFIED" as const,
+      lastVerifiedAt: verifiedAt,
+    };
+    const row = await db.resource.upsert({ where: { slug: r.slug }, update: data, create: { slug: r.slug, ...data } });
+
+    const already = await db.resourceVerification.findFirst({ where: { resourceId: row.id, method: "seed-fetch", checkedAt: verifiedAt } });
+    if (!already)
+      await db.resourceVerification.create({
+        data: { resourceId: row.id, status: "VERIFIED", method: "seed-fetch", note: r.verifyNote, finalUrl: row.originalUrl, checkedAt: verifiedAt },
+      });
+
+    await db.lessonResource.deleteMany({ where: { resourceId: row.id } });
+    for (const [order, link] of (r.lessons ?? []).entries()) {
+      const lessonId = lessonIds.get(link.slug);
+      if (!lessonId) throw new Error(`Resource "${r.slug}" links unknown lesson "${link.slug}"`);
+      await db.lessonResource.create({ data: { lessonId, resourceId: row.id, section: link.section, sortOrder: order } });
+    }
+  }
+
+  console.log(`Seeded ${glossary.length} glossary terms, ${lessons.length} lessons, ${categories.length} resource categories and ${resources.length} resources.`);
 }
 
 main()

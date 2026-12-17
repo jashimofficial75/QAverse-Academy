@@ -17,7 +17,7 @@ function LiveNavLinks(props: Props) {
 function NavList({ links, label, pathname }: Props & { pathname: string }) {
   return (
     <nav aria-label={label} className="order-3 w-full sm:order-none sm:w-auto">
-      <ul className="flex gap-1 overflow-x-auto">
+      <ul className="flex flex-wrap gap-1">
         {links.map((l) => {
           const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
           return (

@@ -9,6 +9,7 @@ import { getLesson } from "@/lib/queries";
 import { asAssignment, asBilingual, asMistakes, asQuestions } from "@/lib/content-types";
 import { RichText } from "@/components/RichText";
 import { BilingualBlock, LessonSection } from "@/components/LessonSection";
+import { LessonResources } from "@/components/LessonResources";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/lessons/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
@@ -71,6 +72,7 @@ async function LessonBody({ params }: PageProps<"/[lang]/lessons/[slug]">) {
     ["interview", s.interviewQuestions],
     ["assignment", s.practicalAssignment],
     ["summary", s.summary],
+    ["keep-learning", t.lessonResources.title],
   ] as const;
 
   return (
@@ -167,6 +169,8 @@ async function LessonBody({ params }: PageProps<"/[lang]/lessons/[slug]">) {
               <BilingualBlock primary={summary[lang]} secondary={summary[alt]} primaryLang={lang} secondaryLang={alt} toggleLabel={t.lesson.showOther} />
             )}
           </LessonSection>
+
+          <LessonResources lessonId={lesson.id} locale={lang} />
         </div>
       </article>
 
@@ -177,7 +181,7 @@ async function LessonBody({ params }: PageProps<"/[lang]/lessons/[slug]">) {
             {toc.map(([id, label], i) => (
               <li key={id}>
                 <a href={`#${id}`} className="flex gap-2 text-muted hover:text-brand">
-                  <span className="font-mono text-accent">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="font-mono text-accent">{i < 10 ? String(i + 1).padStart(2, "0") : "→"}</span>
                   {label}
                 </a>
               </li>

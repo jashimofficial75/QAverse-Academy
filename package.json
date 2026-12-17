@@ -13,7 +13,8 @@
     "db:seed": "prisma db seed",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "links:check": "tsx scripts/check-links.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

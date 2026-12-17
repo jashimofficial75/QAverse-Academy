@@ -60,6 +60,7 @@ model Lesson {
 
   content       LessonContent?
   glossaryTerms LessonGlossaryTerm[]
+  resources     LessonResource[]
 
   @@index([moduleId, sortOrder])
 }
@@ -120,4 +121,121 @@ model LessonGlossaryTerm {
 
   @@id([lessonId, termId])
   @@index([termId])
+}
+
+// ───────────── Phase B: resource library ─────────────
+
+enum ResourceType {
+  OFFICIAL_DOCS
+  YOUTUBE_VIDEO
+  VIDEO_COURSE
+  ARTICLE
+  PDF
+  INTERACTIVE_TUTORIAL
+  PRACTICE_SITE
+  GITHUB_REPO
+  SAMPLE_PROJECT
+  INFOGRAPHIC
+  DIAGRAM
+  CHECKLIST
+}
+
+// UNKNOWN is the default: never claim free/paid without verification
+enum PricingStatus {
+  UNKNOWN
+  FREE
+  FREEMIUM
+  PAID
+}
+
+enum VerificationStatus {
+  VERIFIED
+  NEEDS_REVIEW
+  BROKEN_LINK
+  ARCHIVED
+}
+
+// Where a resource appears among a lesson's 10 automatic sections
+enum LessonSection {
+  LEARN_BANGLA
+  LEARN_ENGLISH
+  VISUAL_EXPLANATION
+  WATCH_VIDEO
+  OFFICIAL_DOCS
+  READ_MORE
+  PRACTICE_SITE
+  HANDS_ON
+  ASSESSMENT
+  RELATED_TOPICS
+}
+
+model ResourceCategory {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  nameEn    String
+  nameBn    String
+  sortOrder Int        @default(0)
+  resources Resource[]
+}
+
+model Resource {
+  id                String             @id @default(cuid())
+  slug              String             @unique
+  title             String
+  descriptionEn     String             @db.Text
+  descriptionBn     String             @db.Text
+  categoryId        String
+  category          ResourceCategory   @relation(fields: [categoryId], references: [id])
+  topic             String
+  type              ResourceType
+  language          LanguageCode
+  difficulty        Difficulty
+  provider          String
+  isThirdParty      Boolean            @default(true)
+  isOfficial        Boolean            @default(false)
+  originalUrl       String             @unique
+  thumbnailUrl      String?
+  estimatedMinutes  Int?
+  pricing           PricingStatus      @default(UNKNOWN)
+  pricingVerifiedAt DateTime?
+  pricingEvidence   String?            // quote or note that justifies pricing
+  status            VerificationStatus @default(NEEDS_REVIEW)
+  lastVerifiedAt    DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  lessons       LessonResource[]
+  verifications ResourceVerification[]
+
+  @@index([categoryId, status])
+  @@index([type, language, difficulty])
+  @@index([topic])
+  @@index([status, lastVerifiedAt])
+}
+
+model LessonResource {
+  lessonId   String
+  resourceId String
+  section    LessonSection
+  sortOrder  Int      @default(0)
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, resourceId, section])
+  @@index([resourceId])
+  @@index([lessonId, section, sortOrder])
+}
+
+model ResourceVerification {
+  id         String             @id @default(cuid())
+  resourceId String
+  resource   Resource           @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  status     VerificationStatus
+  httpStatus Int?
+  finalUrl   String?
+  method     String             // "link-checker", "manual", "seed-fetch"
+  note       String?
+  checkedAt  DateTime           @default(now())
+
+  @@index([resourceId, checkedAt])
 }
